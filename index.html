@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BLOCKMASTER</title>
+  <meta name="description" content="BLOCKMASTER – Vier Welten. Unzählige Abenteuer. 30 Leben.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/peerjs.min.js"></script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="mineRing"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /></svg></div>
+    <div id="topleft">
+      <div id="hearts"></div>
+      <div id="hpLabel"><span id="hpNum">30</span> Leben</div>
+    </div>
+    <div id="topright">
+      <div id="coinBox"><span class="coin-ico"></span><span id="coinNum">0</span></div>
+      <div id="clock"></div>
+      <div id="worldLabel"></div>
+      <div id="netLabel" class="hidden"></div>
+    </div>
+    <div id="bottom">
+      <div id="itemName"></div>
+      <div id="bubbles"></div>
+      <div id="hotbar"></div>
+    </div>
+    <div id="toasts"></div>
+    <div id="chatLog"></div>
+    <input id="chatInput" class="hidden" maxlength="120" placeholder="Nachricht an deine Freunde… (Enter)">
+    <div id="hint">Klicke ins Bild, um zu spielen · <b>H</b> = Hilfe</div>
+  </div>
+  <div id="waterOverlay"></div>
+  <div id="hurtOverlay"></div>
+  <div id="vignette"></div>
+
+  <!-- Bildschirme -->
+  <div id="screens">
+    <section id="menu" class="screen">
+      <div class="logo-wrap">
+        <div class="crown">◆</div>
+        <h1 class="logo" data-text="BLOCKMASTER">BLOCKMASTER</h1>
+        <div class="tagline">Vier Welten. Unzählige Abenteuer. 30 Leben.</div>
+      </div>
+      <div class="menu-buttons">
+        <button class="mbtn green" data-act="play"><span>▶</span> SPIELEN</button>
+        <button class="mbtn blue" data-act="worlds"><span>🌍</span> WELTEN</button>
+        <button class="mbtn purple" data-act="multiplayer"><span>👥</span> MIT FREUNDEN</button>
+        <button class="mbtn gray" data-act="settings"><span>⚙</span> EINSTELLUNGEN</button>
+        <button class="mbtn gold" data-act="achievements"><span>🏆</span> ERFOLGE</button>
+      </div>
+      <div class="menu-foot">
+        <span>Deine Spieler-ID: <b id="menuId"></b></span>
+        <span id="menuCoins"></span>
+        <a href="#" data-act="help">Steuerung</a>
+      </div>
+    </section>
+
+    <section id="worlds" class="screen panel-screen">
+      <div class="panel wide">
+        <h2>Wähle deine Welt</h2>
+        <div class="mode-toggle">
+          <button data-mode="survival" class="active">⚔ Überlebensmodus<small>30 Leben · Gegner greifen an</small></button>
+          <button data-mode="creative">🧱 Kreativmodus<small>Frei bauen · fliegen · unverwundbar</small></button>
+        </div>
+        <div class="world-grid" id="worldGrid"></div>
+        <div class="row-buttons"><button class="sbtn" data-act="back">Zurück</button></div>
+      </div>
+    </section>
+
+    <section id="pause" class="screen panel-screen">
+      <div class="panel">
+        <h2>Pause</h2>
+        <button class="mbtn green" data-act="resume">▶ Weiterspielen</button>
+        <button class="mbtn purple" data-act="inventory">🎒 Inventar &amp; Shop</button>
+        <button class="mbtn blue" data-act="multiplayer">👥 Mit Freunden</button>
+        <button class="mbtn gray" data-act="settings">⚙ Einstellungen</button>
+        <button class="mbtn gold" data-act="achievements">🏆 Erfolge</button>
+        <button class="mbtn red" data-act="quit">⌂ Speichern &amp; Hauptmenü</button>
+      </div>
+    </section>
+
+    <section id="dead" class="screen panel-screen">
+      <div class="panel dead">
+        <h2>Du bist gestorben!</h2>
+        <p id="deathCause"></p>
+        <p class="muted">Du startest an einer neuen Stelle der Welt. Deine Münzen und dein Inventar bleiben erhalten.</p>
+        <button class="mbtn green" data-act="respawn">↻ Wiederbeleben</button>
+        <button class="mbtn gray" data-act="quit">⌂ Hauptmenü</button>
+      </div>
+    </section>
+
+    <section id="inventory" class="screen panel-screen">
+      <div class="panel inv">
+        <div class="tabs">
+          <button data-tab="inv" class="active">🎒 Inventar</button>
+          <button data-tab="creative">🧱 Alle Blöcke</button>
+          <button data-tab="shop">🪙 Shop</button>
+        </div>
+        <div id="invBody"></div>
+        <div class="row-buttons"><span class="muted">E oder Esc zum Schließen</span><button class="sbtn" data-act="closeInv">Fertig</button></div>
+      </div>
+    </section>
+
+    <section id="settings" class="screen panel-screen">
+      <div class="panel">
+        <h2>Einstellungen</h2>
+        <div id="settingsBody"></div>
+        <div class="row-buttons"><button class="sbtn" data-act="back">Zurück</button></div>
+      </div>
+    </section>
+
+    <section id="achievements" class="screen panel-screen">
+      <div class="panel wide">
+        <h2>Erfolge</h2>
+        <div id="achBody" class="ach-grid"></div>
+        <div class="row-buttons"><button class="sbtn" data-act="back">Zurück</button></div>
+      </div>
+    </section>
+
+    <section id="multiplayer" class="screen panel-screen">
+      <div class="panel wide">
+        <h2>Mit Freunden spielen</h2>
+        <div id="mpBody"></div>
+        <div class="row-buttons"><button class="sbtn" data-act="back">Zurück</button></div>
+      </div>
+    </section>
+
+    <section id="help" class="screen panel-screen">
+      <div class="panel wide">
+        <h2>Steuerung</h2>
+        <div class="help-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Laufen</div>
+          <div><kbd>Maus</kbd> Umschauen</div>
+          <div><kbd>Leertaste</kbd> Springen / Schwimmen / Hochfliegen</div>
+          <div><kbd>Shift</kbd> Rennen / Runterfliegen</div>
+          <div><kbd>Linksklick</kbd> Abbauen / Angreifen / Schießen</div>
+          <div><kbd>Rechtsklick</kbd> Block setzen · Dreizack werfen · Trank trinken · Truhe öffnen · mit Dorfbewohnern reden</div>
+          <div><kbd>1</kbd>–<kbd>9</kbd> / <kbd>Mausrad</kbd> Gegenstand wählen</div>
+          <div><kbd>E</kbd> Inventar &amp; Shop</div>
+          <div><kbd>F</kbd> Fliegen an/aus (Kreativmodus)</div>
+          <div><kbd>T</kbd> Chat mit Freunden</div>
+          <div><kbd>Esc</kbd> Pause</div>
+          <div><kbd>H</kbd> Diese Hilfe</div>
+        </div>
+        <div class="tips">
+          <h3>Tipps</h3>
+          <ul>
+            <li>Du hast <b>30 Leben</b>. Wenn du eine Weile nicht getroffen wirst, kommen sie langsam zurück.</li>
+            <li>Unter Wasser kannst du laufen – aber achte auf die Luftblasen! Ohne Luft verlierst du Leben.</li>
+            <li>Skelette sind extrem schnell. Locke sie über <b>Metallschrott</b> – dann fängt es Feuer!</li>
+            <li>Cryers laden eine Kristall-Schockwelle auf. Wenn sie leuchten: schnell weg!</li>
+            <li>Der Dreizack ist unter Wasser besonders stark und kommt nach dem Wurf zurück.</li>
+            <li>Nachts kommen die Gegner heraus. In der Höhlenwelt ist es immer gefährlich.</li>
+            <li>Sammle Münzen und tausche sie im <b>Shop</b> (Taste E) gegen Tränke, Munition und Kristallschwerter.</li>
+          </ul>
+        </div>
+        <div class="row-buttons"><button class="sbtn" data-act="back">Zurück</button></div>
+      </div>
+    </section>
+
+    <section id="loading" class="screen panel-screen">
+      <div class="loading-box"><div class="spinner"></div><div id="loadingText">Welt wird erschaffen…</div></div>
+    </section>
+  </div>
+
+  <div id="cursorStack"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
