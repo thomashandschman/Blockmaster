@@ -9,6 +9,7 @@ import { Net } from './net.js';
 import { initAudio, setVolume, sfx } from './audio.js';
 import { rayAABB } from './physics.js';
 import { mulberry32 } from './noise.js';
+import { Tutorial } from './tutorial.js';
 
 // ---------- Speicher (robust gegen blockiertes localStorage) ----------
 const store = {
@@ -73,6 +74,7 @@ class Game {
     this.projectiles = new Projectiles(this);
     this.ui = new UI(this);
     this.net = new Net(this);
+    this.tutorial = new Tutorial(this);
     this.net.onStatus = () => { if (document.querySelector('#multiplayer.show')) this.ui.renderMultiplayer(); };
 
     this.state = 'menu';
@@ -336,7 +338,7 @@ class Game {
     this.setState('playing');
     this.ui.hideScreens(); this.ui.setHud(true);
     this.ui.toast(WORLD_TYPES[type].icon + ' Willkommen in der ' + WORLD_TYPES[type].name + '!');
-    if (!this.profile.seenHelp) { this.profile.seenHelp = true; this.ui.toast('Tipp: Drücke H für die Steuerung, E für Inventar & Shop.'); }
+    this.tutorial.start();
     this.lockPointer();
   }
 
@@ -390,6 +392,7 @@ class Game {
     if (this.world && this.world.remote) { this.net.leaveAll(); }
     if (document.pointerLockElement) document.exitPointerLock();
     this.setState('menu');
+    this.tutorial.render(); this.tutorial.renderGoals();
     this.ui.setHud(false);
     this.ui.show('menu', 'menu');
     if (this.world && this.world.remote) this.loadMenuWorld();
@@ -429,12 +432,12 @@ class Game {
         if (e.code === 'Space') {
           e.preventDefault();
           const now = performance.now();
-          if (this.mode === 'creative' && !e.repeat && now - this.lastSpace < 300) { this.player.flying = !this.player.flying; this.player.vel.y = 0; this.ui.toast(this.player.flying ? '🕊 Fliegen an' : 'Fliegen aus'); }
+          if (this.mode === 'creative' && !e.repeat && now - this.lastSpace < 300) { this.player.flying = !this.player.flying; this.player.vel.y = 0; this.ui.toast(this.player.flying ? '🕊 Fliegen an' : 'Fliegen aus'); if (this.player.flying) this.tutorial.event('fly'); }
           if (!e.repeat) this.lastSpace = now;
         }
         if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 9) this.select(n - 1); }
         if (e.code === 'KeyE') { this.openInventory(); }
-        if (e.code === 'KeyF' && this.mode === 'creative') { this.player.flying = !this.player.flying; this.ui.toast(this.player.flying ? '🕊 Fliegen an' : 'Fliegen aus'); }
+        if (e.code === 'KeyF' && this.mode === 'creative') { this.player.flying = !this.player.flying; this.ui.toast(this.player.flying ? '🕊 Fliegen an' : 'Fliegen aus'); if (this.player.flying) this.tutorial.event('fly'); }
         if (e.code === 'KeyT') { e.preventDefault(); this.openChat(); }
         if (e.code === 'KeyH') { this.pause(); this.ui.show('help', 'pause'); }
         if (e.code === 'KeyP') this.pause();
@@ -480,6 +483,7 @@ class Game {
     this.state = 'inventory';
     if (document.pointerLockElement) document.exitPointerLock();
     this.ui.openInventory();
+    this.tutorial.event('inventory');
   }
   openChat() {
     if (!this.net.connected) { this.ui.toast('Chat geht nur, wenn du mit einem Freund verbunden bist.'); return; }
@@ -545,6 +549,7 @@ class Game {
     }
   }
   collectCoin(c) {
+    this.tutorial.event('coin');
     if (c.key) this.collected.add(c.key);
     if (c.crystal) { this.addCoins(5); sfx.crystal(); this.ui.toast('💎 Kristallmünze! +5'); this.achieve('kristallmuenze'); }
     else { this.addCoins(1); sfx.coin(); }
@@ -556,10 +561,12 @@ class Game {
     this.profile.ach[id] = Date.now();
     this.ui.toast('🏆 Erfolg: ' + a.name + ' – ' + a.desc, 'ach');
     sfx.achievement();
+    this.tutorial.event('ach');
     if (ACHIEVEMENTS.filter((x) => x.id !== 'blockmaster').every((x) => this.profile.ach[x.id])) setTimeout(() => this.achieve('blockmaster'), 1500);
     this.saveProfile();
   }
   onMobKilled(m) {
+    this.tutorial.event('kill');
     const st = this.profile.stats;
     if (m.type === 'zombie') { st.zombies++; if (st.zombies >= 10) this.achieve('zombiejaeger'); }
     if (m.type === 'skeleton') { st.skeletons++; if (st.skeletons >= 5) this.achieve('knochenbrecher'); }
@@ -683,6 +690,7 @@ class Game {
       this.net.sendBlock(x, y, z, s.id);
       sfx.place(); this.swingT = 0.2;
       this.consumeSelected();
+      this.tutorial.event('placed');
       const st = this.profile.stats; st.placed++; if (st.placed >= 100) this.achieve('baumeister');
     }
   }
@@ -710,6 +718,7 @@ class Game {
     this.net.sendBlock(x, y, z, fill);
     this.particles.blockBreak(x, y, z, id);
     sfx.break();
+    this.tutorial.event('mined');
     if (this.mode !== 'creative') {
       const drop = BLOCKS[id].drop;
       if (drop && id !== B.TALL_GRASS && id !== B.SEAGRASS) this.giveItem(drop, 1);
@@ -861,6 +870,7 @@ class Game {
 
     if (world.isLoaded(p.pos.x, p.pos.z)) p.update(dt, this.input);
     if (p.underwaterTime > 20) this.achieve('taucher');
+    this.tutorial.update(dt);
     this.actionCd -= dt; this.shootCd -= dt;
 
     // Ziel & Aktionen

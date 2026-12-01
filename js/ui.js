@@ -327,7 +327,8 @@ export class UI {
       row('Sichtfeld (FOV)', `<input type="range" id="setFov" min="60" max="100" value="${s.fov}">`, s.fov) +
       row('Lautstärke', `<input type="range" id="setVol" min="0" max="100" value="${s.volume}">`, s.volume) +
       row('Schwierigkeit', `<select id="setDiff">${['leicht', 'normal', 'schwer'].map((d) => `<option ${d === s.difficulty ? 'selected' : ''}>${d}</option>`).join('')}</select>`) +
-      row('Tageslänge', `<select id="setDay">${[[6, '6 Min.'], [10, '10 Min.'], [20, '20 Min.']].map(([v, t]) => `<option value="${v}" ${v === s.dayMinutes ? 'selected' : ''}>${t}</option>`).join('')}</select>`);
+      row('Tageslänge', `<select id="setDay">${[[6, '6 Min.'], [10, '10 Min.'], [20, '20 Min.']].map(([v, t]) => `<option value="${v}" ${v === s.dayMinutes ? 'selected' : ''}>${t}</option>`).join('')}</select>`) +
+      row('Einführung', `<button class="sbtn" id="setTut">↻ Einführung neu starten</button>`);
     const bindRange = (id, key, apply) => {
       const el = $(id);
       el.addEventListener('input', () => { s[key] = +el.value; el.parentElement.querySelector('output').textContent = el.value; apply && apply(); g.saveProfile(); });
@@ -338,6 +339,7 @@ export class UI {
     bindRange('#setVol', 'volume', () => g.applySettings());
     $('#setDiff').addEventListener('change', (e) => { s.difficulty = e.target.value; g.saveProfile(); });
     $('#setDay').addEventListener('change', (e) => { s.dayMinutes = +e.target.value; g.saveProfile(); });
+    $('#setTut').addEventListener('click', () => { g.tutorial.reset(); this.toast('Die Einführung startet beim nächsten Spielen neu.'); });
     $('#setName').addEventListener('input', (e) => { g.profile.name = e.target.value.trim() || 'Spieler'; g.saveProfile(); });
   }
 

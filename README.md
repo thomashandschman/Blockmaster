@@ -30,7 +30,8 @@ Alternativ: GitHub Pages für dieses Repository aktivieren (Settings → Pages �
 | Mit Freunden spielen | Jeder hat eine Spieler-ID (z. B. 7346-9281). Freund gibt die ID ein und betritt deine Welt. Ihr seht euch, baut gemeinsam, könnt chatten (T) und euch Münzen schenken. Freunde werden gespeichert. |
 | Tag und Nacht | Sonne, Mond, Sterne, Wolken, Sonnenuntergang. Nachts kommen die Gegner heraus. Tageslänge einstellbar. |
 | Spawns an verschiedenen Stellen | Neue Welten und Wiederbeleben setzen dich an einen zufälligen Ort. |
-| Erfolge | 15 Erfolge, vom „Ersten Münzfund“ bis „BLOCKMASTER“. |
+| Erfolge | 15 Erfolge, vom „Ersten Münzfund“ bis „BLOCKMASTER“. Die nächsten drei offenen Erfolge stehen mit Fortschrittsbalken rechts im Bild unter „Ziele“. |
+| Einführung | Beim ersten Spielen führt eine Schritt-für-Schritt-Anleitung durch Laufen, Abbauen, Bauen, Münzen, Inventar und die Nacht (eigene Variante für den Kreativmodus). Überspringbar, in den Einstellungen neu startbar. |
 
 ## Steuerung
 
@@ -68,4 +69,5 @@ js/entities.js  Münzen, Partikel, Pfeile, Dreizack
 js/player.js    Bewegung, Schwimmen, Luft, Leben
 js/net.js       Mehrspieler
 js/ui.js        Inventar, Shop, Erfolge, Einstellungen
+js/tutorial.js  Einführung und Ziel-Anzeige
 ```
