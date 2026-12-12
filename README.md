@@ -63,7 +63,12 @@ index.html      Oberfläche (Menüs, HUD)
 style.css       Gestaltung
 js/main.js      Spielablauf, Tag/Nacht, Kampf, Bauen, Speichern
 js/world.js     Weltgenerierung der vier Welten, Chunks, Meshing
-js/blocks.js    Blöcke, Pixel-Texturen, Item-Icons
+js/blocks.js    Blöcke, Item-Icons
+js/textures.js  Texturpaket „Wolkenland“ (32×32, prozedural)
+js/audio.js     Sounds: Samples + Synth-Rückfall, Musik
+assets/sfx      Soundeffekte (MP3)
+assets/music    Ambient-Musikloop
+tools/          Texturvorschau, Sound-Generator
 js/mobs.js      Zombies, Skelette, Dorfbewohner, Cryers
 js/entities.js  Münzen, Partikel, Pfeile, Dreizack
 js/player.js    Bewegung, Schwimmen, Luft, Leben
@@ -71,3 +76,12 @@ js/net.js       Mehrspieler
 js/ui.js        Inventar, Shop, Erfolge, Einstellungen
 js/tutorial.js  Einführung und Ziel-Anzeige
 ```
+
+## Grafik & Sound: Paket „Wolkenland“
+
+Alle Texturen und Klänge sind eigene Arbeit und werden aus Code erzeugt, ohne fremde Samples oder Bildvorlagen.
+
+- **Texturen:** `js/textures.js` zeichnet beim Start 49 Kacheln mit 32×32 px aus eigenen Farbrampen. Eine Vorschau gibt es unter `tools/texture-preview.html`.
+- **Sounds:** `python3 tools/make_sounds.py` (braucht numpy und ffmpeg) baut `assets/sfx/*.mp3` und `assets/music/ambient.mp3` neu. Abbau-, Bruch- und Schrittgeräusche hängen vom Material ab (Erde, Stein, Holz, Glas, Pflanze, Schnee, Sand). Fehlt eine Datei, spielt `js/audio.js` den alten Synth-Klang.
+- **Musik:** ein ruhiger 64-Sekunden-Loop; die Lautstärke lässt sich unter Einstellungen → Musik regeln.
+
