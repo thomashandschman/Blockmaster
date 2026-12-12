@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>BLOCKMASTER – Texturvorschau</title>
+<style>
+body{margin:0;background:#1b2230;color:#e8eef6;font:14px system-ui,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}p{margin:0 0 18px;color:#9fb0c6}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px}
+.cell{background:#252e3f;border-radius:8px;padding:8px;text-align:center}
+.cell canvas{image-rendering:pixelated;width:96px;height:96px;background:repeating-conic-gradient(#3a4458 0 25%,#2e3748 0 50%) 0 0/12px 12px}
+.cell div{font-size:11px;margin-top:4px;color:#b8c6d8;word-break:break-all}
+h2{font-size:16px;margin:26px 0 10px}
+.icons{display:flex;flex-wrap:wrap;gap:10px}.icons img{width:64px;height:64px;image-rendering:pixelated;background:#252e3f;border-radius:8px;padding:6px}
+</style></head><body>
+<h1>BLOCKMASTER · Texturpaket „Wolkenland“</h1>
+<p>32×32 px pro Kachel, prozedural erzeugt, eigene Palette. Kacheln 3× vergrößert.</p>
+<div class="grid" id="g"></div>
+<h2>Block-Icons (Inventar)</h2><div class="icons" id="ic"></div>
+<script type="module">
+import { atlasCanvas, ATLAS_TILES, TILE, BLOCKS, itemIcon } from '../js/blocks.js';
+import { TILE_DEFS } from '../js/textures.js';
+const g = document.getElementById('g');
+TILE_DEFS.forEach(([name], i) => {
+  const d = document.createElement('div'); d.className = 'cell';
+  const c = document.createElement('canvas'); c.width = c.height = TILE;
+  c.getContext('2d').drawImage(atlasCanvas, (i % ATLAS_TILES) * TILE, Math.floor(i / ATLAS_TILES) * TILE, TILE, TILE, 0, 0, TILE, TILE);
+  d.append(c); const l = document.createElement('div'); l.textContent = name; d.append(l); g.append(d);
+});
+const ic = document.getElementById('ic');
+BLOCKS.forEach((b) => { if (b && b.id) { const im = new Image(); im.src = itemIcon(b.id); im.title = b.name; ic.append(im); } });
+document.body.dataset.ready = '1';
+</script></body></html>

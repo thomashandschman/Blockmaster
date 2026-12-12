@@ -6,7 +6,7 @@ import { MobManager } from './mobs.js';
 import { Coins, Particles, Projectiles } from './entities.js';
 import { UI, ACHIEVEMENTS } from './ui.js';
 import { Net } from './net.js';
-import { initAudio, setVolume, sfx } from './audio.js';
+import { initAudio, setVolume, setMusicVolume, sfx } from './audio.js';
 import { rayAABB } from './physics.js';
 import { mulberry32 } from './noise.js';
 import { Tutorial } from './tutorial.js';
@@ -18,7 +18,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 
-const DEFAULT_SETTINGS = { renderDist: 6, sens: 8, fov: 75, volume: 50, difficulty: 'normal', dayMinutes: 10 };
+const DEFAULT_SETTINGS = { renderDist: 6, sens: 8, fov: 75, volume: 50, music: 40, difficulty: 'normal', dayMinutes: 10 };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerpC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
@@ -100,7 +100,7 @@ class Game {
     requestAnimationFrame(this.loop);
   }
 
-  audioInit() { initAudio(); setVolume(this.settings.volume / 100); }
+  audioInit() { initAudio(); setVolume(this.settings.volume / 100); setMusicVolume(this.settings.music / 100); }
 
   // ---------- Profil ----------
   loadProfile() {
@@ -131,6 +131,7 @@ class Game {
     const s = this.settings;
     this.camera.fov = s.fov; this.camera.updateProjectionMatrix();
     setVolume(s.volume / 100);
+    setMusicVolume(s.music / 100);
   }
   onResize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -379,7 +380,7 @@ class Game {
     this.saveAll();
   }
   resume() {
-    if (this.state === 'inventory') this.ui.closeInventory();
+    if (this.state === 'inventory') { this.ui.closeInventory(); sfx.close(); }
     if (this.state === 'dead' || this.state === 'menu') return;
     this.ui.hideScreens();
     this.setState('playing');
@@ -387,7 +388,7 @@ class Game {
     this.lockPointer();
   }
   quitToMenu() {
-    if (this.state === 'inventory') this.ui.closeInventory();
+    if (this.state === 'inventory') { this.ui.closeInventory(); sfx.close(); }
     this.saveAll();
     if (this.world && this.world.remote) { this.net.leaveAll(); }
     if (document.pointerLockElement) document.exitPointerLock();
@@ -483,6 +484,7 @@ class Game {
     this.state = 'inventory';
     if (document.pointerLockElement) document.exitPointerLock();
     this.ui.openInventory();
+    sfx.open();
     this.tutorial.event('inventory');
   }
   openChat() {
@@ -688,7 +690,7 @@ class Game {
       if (nb.cross && !BLOCKS[this.world.getBlock(x, y - 1, z)].solid) return;
       this.world.setBlock(x, y, z, s.id);
       this.net.sendBlock(x, y, z, s.id);
-      sfx.place(); this.swingT = 0.2;
+      sfx.place(s.id); this.swingT = 0.2;
       this.consumeSelected();
       this.tutorial.event('placed');
       const st = this.profile.stats; st.placed++; if (st.placed >= 100) this.achieve('baumeister');
@@ -717,7 +719,7 @@ class Game {
     w.setBlock(x, y, z, fill);
     this.net.sendBlock(x, y, z, fill);
     this.particles.blockBreak(x, y, z, id);
-    sfx.break();
+    sfx.break(id);
     this.tutorial.event('mined');
     if (this.mode !== 'creative') {
       const drop = BLOCKS[id].drop;
@@ -868,7 +870,19 @@ class Game {
     if (!night && this.wasNight) { if (this.nightFlag && p.alive) this.achieve('nachtwache'); this.nightFlag = false; this.ui.toast('☀ Ein neuer Morgen!'); }
     this.wasNight = night;
 
-    if (world.isLoaded(p.pos.x, p.pos.z)) p.update(dt, this.input);
+    if (world.isLoaded(p.pos.x, p.pos.z)) {
+      const px = p.pos.x, pz = p.pos.z;
+      p.update(dt, this.input);
+      // Schritte: alle ~1,8 Blöcke Laufstrecke ein Geräusch je nach Untergrund
+      if (p.onGround && !p.inWater && !p.flying) {
+        this.stepDist = (this.stepDist || 0) + Math.hypot(p.pos.x - px, p.pos.z - pz);
+        if (this.stepDist > 1.8) {
+          this.stepDist = 0;
+          const under = world.getBlock(Math.floor(p.pos.x), Math.floor(p.pos.y - 0.2), Math.floor(p.pos.z));
+          if (under) sfx.step(under);
+        }
+      } else this.stepDist = 1.2;
+    }
     if (p.underwaterTime > 20) this.achieve('taucher');
     this.tutorial.update(dt);
     this.actionCd -= dt; this.shootCd -= dt;
@@ -904,7 +918,7 @@ class Game {
             const bt = this.breakTime(target.id, item);
             this.mine.p += dt / bt;
             this.mine.digT = (this.mine.digT || 0) - dt;
-            if (this.mine.digT <= 0) { this.mine.digT = 0.25; sfx.dig(); }
+            if (this.mine.digT <= 0) { this.mine.digT = 0.25; sfx.dig(target.id); }
             if (this.mine.p >= 1) { this.breakBlock(target.x, target.y, target.z, target.id); this.mine.p = 0; this.mine.key = null; }
           }
         } else if (!target) this.mine.p = 0;

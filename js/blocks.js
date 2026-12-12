@@ -1,9 +1,11 @@
 // Blockdefinitionen, prozedurale Pixel-Texturen (eigener Stil) und Item-Icons.
-import { mulberry32 } from './noise.js';
 
-export const TILE = 16, ATLAS_TILES = 16, ATLAS_PX = TILE * ATLAS_TILES;
+import { TILE, TILE_DEFS, renderTile } from './textures.js';
 
-// ---------- Texturen ----------
+export { TILE };
+export const ATLAS_TILES = 16, ATLAS_PX = TILE * ATLAS_TILES;
+
+// ---------- Texturen (Paket "Wolkenland", siehe textures.js) ----------
 const tiles = {};        // name -> index
 const tileColor = [];    // index -> [r,g,b] Durchschnittsfarbe (für Partikel)
 export const atlasCanvas = document.createElement('canvas');
@@ -12,258 +14,14 @@ const actx = atlasCanvas.getContext('2d');
 
 const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
 function rgba(c, a = 1) { return `rgba(${clamp(c[0])},${clamp(c[1])},${clamp(c[2])},${a})`; }
-function vary(c, f) { return [c[0] * f, c[1] * f, c[2] * f]; }
 
-function makeTile(name, seed, draw) {
-  const idx = Object.keys(tiles).length;
-  const c = document.createElement('canvas');
-  c.width = c.height = TILE;
-  const ctx = c.getContext('2d');
-  const rnd = mulberry32(seed);
-  const P = (x, y, col, a = 1) => { ctx.fillStyle = rgba(col, a); ctx.fillRect(x, y, 1, 1); };
-  draw(P, rnd, ctx);
-  actx.drawImage(c, (idx % ATLAS_TILES) * TILE, Math.floor(idx / ATLAS_TILES) * TILE);
-  const d = ctx.getImageData(0, 0, TILE, TILE).data;
+TILE_DEFS.forEach(([name, draw], idx) => {
+  const px = renderTile(draw);
+  actx.putImageData(new ImageData(px, TILE, TILE), (idx % ATLAS_TILES) * TILE, Math.floor(idx / ATLAS_TILES) * TILE);
   let r = 0, g = 0, b = 0, n = 0;
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 100) { r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }
   tileColor[idx] = n ? [r / n, g / n, b / n] : [200, 200, 200];
   tiles[name] = idx;
-  return idx;
-}
-const fillNoise = (P, rnd, base, v, a = 1) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) P(x, y, vary(base, 1 + (rnd() - 0.5) * v), a);
-};
-
-makeTile('grass_top', 11, (P, r) => {
-  fillNoise(P, r, [92, 158, 64], 0.28);
-  for (let i = 0; i < 18; i++) P(r() * 16 | 0, r() * 16 | 0, [128, 190, 86]);
-  for (let i = 0; i < 10; i++) P(r() * 16 | 0, r() * 16 | 0, [64, 118, 46]);
-});
-const dirt = (P, r) => {
-  fillNoise(P, r, [128, 92, 64], 0.3);
-  for (let i = 0; i < 14; i++) P(r() * 16 | 0, r() * 16 | 0, [92, 64, 44]);
-  for (let i = 0; i < 6; i++) P(r() * 16 | 0, r() * 16 | 0, [160, 128, 96]);
-};
-makeTile('dirt', 12, dirt);
-makeTile('grass_side', 13, (P, r) => {
-  dirt(P, r);
-  for (let x = 0; x < 16; x++) {
-    const d = 3 + (r() * 3 | 0);
-    for (let y = 0; y < d; y++) P(x, y, vary([92, 158, 64], 1 + (r() - 0.5) * 0.3));
-  }
-});
-const stone = (P, r) => {
-  fillNoise(P, r, [126, 127, 132], 0.16);
-  for (let i = 0; i < 5; i++) {
-    let x = r() * 16 | 0, y = r() * 16 | 0;
-    for (let k = 0; k < 4; k++) { P(x & 15, y & 15, [100, 101, 108]); x += r() < 0.5 ? 1 : 0; y += 1; }
-  }
-};
-makeTile('stone', 14, stone);
-makeTile('sand', 15, (P, r) => { fillNoise(P, r, [222, 206, 152], 0.12); for (let i = 0; i < 10; i++) P(r() * 16 | 0, r() * 16 | 0, [196, 178, 124]); });
-makeTile('water', 16, (P, r) => {
-  fillNoise(P, r, [44, 108, 206], 0.14, 0.72);
-  for (let i = 0; i < 6; i++) { const y = r() * 16 | 0, x = r() * 12 | 0; for (let k = 0; k < 4; k++) P(x + k, y, [110, 170, 240], 0.8); }
-});
-makeTile('log_side', 17, (P, r) => {
-  for (let x = 0; x < 16; x++) {
-    const f = (x % 4 === 0) ? 0.72 : 1 + (r() - 0.5) * 0.15;
-    for (let y = 0; y < 16; y++) P(x, y, vary([106, 78, 50], f * (1 + (r() - 0.5) * 0.12)));
-  }
-});
-makeTile('log_top', 18, (P) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
-    const c = d > 6.5 ? [106, 78, 50] : ((d | 0) % 2 ? [170, 134, 86] : [150, 116, 72]);
-    P(x, y, c);
-  }
-});
-makeTile('leaves', 19, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    if (r() < 0.14) continue;
-    P(x, y, vary([56, 128, 50], 1 + (r() - 0.5) * 0.45));
-  }
-});
-makeTile('pine_leaves', 20, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    if (r() < 0.12) continue;
-    P(x, y, r() < 0.12 ? [236, 244, 250] : vary([40, 92, 70], 1 + (r() - 0.5) * 0.4));
-  }
-});
-makeTile('snow', 21, (P, r) => { fillNoise(P, r, [242, 246, 252], 0.06); for (let i = 0; i < 8; i++) P(r() * 16 | 0, r() * 16 | 0, [214, 226, 240]); });
-makeTile('snow_side', 22, (P, r) => {
-  dirt(P, r);
-  for (let x = 0; x < 16; x++) { const d = 3 + (r() * 3 | 0); for (let y = 0; y < d; y++) P(x, y, vary([242, 246, 252], 1 - r() * 0.06)); }
-});
-makeTile('ice', 23, (P, r) => {
-  fillNoise(P, r, [150, 198, 246], 0.08, 0.78);
-  for (let i = 0; i < 4; i++) { let x = r() * 16 | 0, y = r() * 16 | 0; for (let k = 0; k < 5; k++) P((x + k) & 15, (y + k) & 15, [230, 244, 255], 0.9); }
-});
-makeTile('packed_ice', 24, (P, r) => {
-  fillNoise(P, r, [128, 172, 232], 0.1);
-  for (let i = 0; i < 5; i++) { let x = r() * 16 | 0, y = r() * 16 | 0; for (let k = 0; k < 6; k++) P((x + k) & 15, (y - k) & 15, [196, 224, 250]); }
-});
-makeTile('planks', 25, (P, r) => {
-  for (let y = 0; y < 16; y++) {
-    const row = y >> 2, off = (row * 5) % 16;
-    for (let x = 0; x < 16; x++) {
-      let c = vary([178, 136, 84], 1 + (r() - 0.5) * 0.12);
-      if (y % 4 === 3) c = [116, 86, 52];
-      if ((x + off) % 16 === 0) c = [128, 96, 58];
-      P(x, y, c);
-    }
-  }
-});
-makeTile('cobble', 26, (P, r) => {
-  fillNoise(P, r, [110, 110, 116], 0.1);
-  for (let i = 0; i < 9; i++) {
-    const x0 = r() * 13 | 0, y0 = r() * 13 | 0, w = 3 + (r() * 3 | 0), h = 3 + (r() * 2 | 0);
-    const c = vary([142, 142, 148], 1 + (r() - 0.5) * 0.25);
-    for (let y = y0; y < Math.min(16, y0 + h); y++) for (let x = x0; x < Math.min(16, x0 + w); x++) {
-      const edge = x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1;
-      P(x, y, edge ? [84, 84, 90] : c);
-    }
-  }
-});
-makeTile('glass', 27, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const edge = x === 0 || y === 0 || x === 15 || y === 15;
-    if (edge) P(x, y, [220, 236, 246], 0.95);
-    else if ((x - y === 3 || x - y === 4) && x < 10) P(x, y, [255, 255, 255], 0.7);
-    else P(x, y, [190, 220, 240], 0.12);
-  }
-});
-const crystal = (base, hi) => (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const f = ((x + y) % 7 === 0 || (x - y + 16) % 9 === 0) ? 1.35 : 1 + (r() - 0.5) * 0.2;
-    P(x, y, vary(base, f));
-  }
-  for (let i = 0; i < 6; i++) P(r() * 16 | 0, r() * 16 | 0, hi);
-};
-makeTile('crystal_purple', 28, crystal([168, 84, 236], [250, 220, 255]));
-makeTile('crystal_blue', 29, crystal([70, 186, 250], [220, 250, 255]));
-makeTile('lava', 30, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const v = r();
-    P(x, y, v < 0.15 ? [255, 236, 120] : v < 0.6 ? [250, 128, 30] : [214, 70, 16]);
-  }
-});
-const ore = (c, sz) => (P, r) => {
-  stone(P, r);
-  for (let i = 0; i < 5; i++) {
-    const x = 1 + (r() * 12 | 0), y = 1 + (r() * 12 | 0);
-    for (let k = 0; k < sz; k++) P(x + (r() * 3 | 0), y + (r() * 3 | 0), vary(c, 1 + (r() - 0.5) * 0.3));
-  }
-};
-makeTile('gold_ore', 31, ore([246, 204, 60], 5));
-makeTile('coal_ore', 32, ore([36, 36, 40], 5));
-makeTile('iron_ore', 33, ore([214, 170, 140], 4));
-makeTile('bedrock', 34, (P, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) P(x, y, r() < 0.5 ? [40, 40, 44] : [86, 86, 92]); });
-const plant = (stem, bloom) => (P, r) => {
-  for (let y = 7; y < 16; y++) P(7, y, stem);
-  P(6, 11, stem); P(5, 10, stem); P(8, 12, stem); P(9, 11, stem);
-  if (bloom) {
-    for (let y = 2; y < 7; y++) for (let x = 5; x < 10; x++) {
-      const d = Math.abs(x - 7) + Math.abs(y - 4);
-      if (d <= 2) P(x, y, d === 0 ? [250, 220, 80] : bloom);
-    }
-  }
-};
-makeTile('flower_red', 35, plant([60, 130, 50], [222, 46, 52]));
-makeTile('flower_yellow', 36, plant([60, 130, 50], [250, 214, 50]));
-makeTile('flower_blue', 59, plant([60, 130, 50], [80, 120, 240]));
-makeTile('tall_grass', 37, (P, r) => {
-  for (let b = 0; b < 7; b++) {
-    let x = 1 + (r() * 14 | 0); const h = 6 + (r() * 9 | 0);
-    for (let y = 15; y > 15 - h; y--) { P(x, y, vary([84, 156, 60], 1 + (r() - 0.5) * 0.3)); if (r() < 0.2) x += r() < 0.5 ? -1 : 1; x = Math.max(0, Math.min(15, x)); }
-  }
-});
-makeTile('torch', 38, (P) => {
-  for (let y = 7; y < 16; y++) { P(7, y, [120, 86, 50]); P(8, y, [96, 66, 38]); }
-  P(7, 6, [255, 200, 60]); P(8, 6, [255, 200, 60]); P(7, 5, [255, 240, 150]); P(8, 5, [255, 160, 40]);
-  P(7, 4, [255, 250, 200]); P(6, 6, [255, 130, 30]); P(9, 6, [255, 130, 30]);
-});
-makeTile('brick', 39, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const row = y >> 2, off = row % 2 ? 4 : 0;
-    const mortar = y % 4 === 3 || (x + off) % 8 === 7;
-    P(x, y, mortar ? [196, 190, 180] : vary([168, 72, 56], 1 + (r() - 0.5) * 0.2));
-  }
-});
-makeTile('birch_side', 40, (P, r) => {
-  fillNoise(P, r, [226, 224, 214], 0.06);
-  for (let i = 0; i < 7; i++) { const y = r() * 16 | 0, x = r() * 13 | 0, w = 2 + (r() * 3 | 0); for (let k = 0; k < w; k++) P(x + k, y, [40, 40, 36]); }
-});
-makeTile('fire', 41, (P, r) => {
-  for (let x = 0; x < 16; x++) {
-    const h = 6 + (r() * 9 | 0);
-    for (let y = 15; y > 15 - h; y--) {
-      const t = (15 - y) / h;
-      P(x, y, t < 0.4 ? [255, 236, 120] : t < 0.75 ? [255, 150, 30] : [220, 60, 20], 0.95);
-    }
-  }
-});
-makeTile('basalt', 42, (P, r) => { fillNoise(P, r, [62, 64, 78], 0.18); for (let y = 0; y < 16; y += 5) for (let x = 0; x < 16; x++) if (r() < 0.6) P(x, y, [46, 48, 60]); });
-makeTile('moss', 43, (P, r) => { stone(P, r); for (let i = 0; i < 90; i++) P(r() * 16 | 0, r() * 16 | 0, vary([84, 132, 64], 1 + (r() - 0.5) * 0.3)); });
-const chestSide = (front) => (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    let c = vary([150, 102, 46], 1 + (r() - 0.5) * 0.14);
-    if (x === 0 || x === 15 || y === 0 || y === 15) c = [86, 58, 26];
-    if (y === 6) c = [86, 58, 26];
-    P(x, y, c);
-  }
-  if (front) for (let y = 5; y < 10; y++) for (let x = 6; x < 10; x++) P(x, y, (x === 6 || x === 9 || y === 5 || y === 9) ? [150, 110, 20] : [250, 210, 70]);
-};
-makeTile('chest_side', 44, chestSide(false));
-makeTile('chest_front', 45, chestSide(true));
-makeTile('chest_top', 46, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) P(x, y, (x === 0 || x === 15 || y === 0 || y === 15) ? [86, 58, 26] : vary([160, 110, 52], 1 + (r() - 0.5) * 0.14));
-});
-makeTile('chest_open', 47, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) P(x, y, (x < 2 || x > 13 || y < 2 || y > 13) ? [120, 82, 38] : [40, 26, 12]);
-});
-makeTile('seagrass', 48, (P, r) => {
-  for (let b = 0; b < 5; b++) {
-    let x = 2 + (r() * 12 | 0);
-    for (let y = 15; y > 1 + (r() * 5 | 0); y--) { P(x, y, vary([48, 140, 92], 1 + (r() - 0.5) * 0.3)); if (y % 4 === 0) x += r() < 0.5 ? -1 : 1; x = Math.max(0, Math.min(15, x)); }
-  }
-});
-makeTile('mushroom', 49, (P) => {
-  for (let y = 9; y < 16; y++) { P(7, y, [236, 226, 210]); P(8, y, [220, 210, 196]); }
-  for (let y = 4; y < 9; y++) for (let x = 3; x < 13; x++) if (Math.abs(x - 7.5) <= (y - 2.5)) P(x, y, [206, 40, 40]);
-  P(5, 7, [255, 255, 255]); P(9, 6, [255, 255, 255]); P(7, 5, [255, 255, 255]); P(11, 8, [255, 255, 255]);
-});
-makeTile('glow_mushroom', 50, (P) => {
-  for (let y = 9; y < 16; y++) { P(7, y, [180, 220, 230]); P(8, y, [160, 200, 220]); }
-  for (let y = 4; y < 9; y++) for (let x = 3; x < 13; x++) if (Math.abs(x - 7.5) <= (y - 2.5)) P(x, y, [60, 220, 220]);
-  P(5, 7, [220, 255, 255]); P(9, 6, [220, 255, 255]);
-});
-makeTile('metal', 51, (P, r) => {
-  // Haufen Metallschrott (Sprite)
-  const parts = [[2, 11, 6, 3], [7, 10, 7, 4], [4, 7, 5, 4], [9, 6, 4, 4], [3, 13, 11, 3]];
-  for (const [x0, y0, w, h] of parts) {
-    const c = r() < 0.5 ? [168, 172, 180] : [140, 120, 104];
-    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) P(x, y, (y === y0) ? vary(c, 1.25) : vary(c, 1 + (r() - 0.5) * 0.2));
-  }
-  P(10, 6, [230, 230, 236]); P(5, 7, [230, 230, 236]);
-});
-makeTile('stone_bricks', 52, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const off = (y >> 3) % 2 ? 8 : 0;
-    const mortar = y % 8 === 7 || (x + off) % 16 === 15;
-    P(x, y, mortar ? [86, 86, 92] : vary([140, 140, 146], 1 + (r() - 0.5) * 0.12));
-  }
-});
-makeTile('gravel', 53, (P, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) P(x, y, vary(r() < 0.5 ? [130, 124, 120] : [100, 94, 92], 1 + (r() - 0.5) * 0.3)); });
-makeTile('wool_white', 54, (P, r) => fillNoise(P, r, [232, 232, 228], 0.08));
-makeTile('wool_red', 55, (P, r) => fillNoise(P, r, [180, 44, 44], 0.1));
-makeTile('wool_blue', 56, (P, r) => fillNoise(P, r, [50, 80, 180], 0.1));
-makeTile('crystal_ore', 57, ore([190, 110, 250], 4));
-makeTile('lamp', 58, (P, r) => {
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const edge = x === 0 || y === 0 || x === 15 || y === 15 || x === 7 || y === 7;
-    P(x, y, edge ? [120, 90, 50] : vary([255, 220, 140], 1 + (r() - 0.5) * 0.15));
-  }
 });
 
 export const atlasTileColor = tileColor;
@@ -362,13 +120,13 @@ function blockIconCanvas(id) {
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
   if (b.cross) {
     const [sx, sy] = tileRect(b.faces[0]);
-    ctx.drawImage(atlasCanvas, sx, sy, 16, 16, 4, 4, 40, 40);
+    ctx.drawImage(atlasCanvas, sx, sy, TILE, TILE, 4, 4, 40, 40);
     return c;
   }
   const draw = (tileIdx, m, shadeA) => {
     const [sx, sy] = tileRect(tileIdx);
     ctx.setTransform(...m);
-    ctx.drawImage(atlasCanvas, sx, sy, 16, 16, 0, 0, 16, 16);
+    ctx.drawImage(atlasCanvas, sx, sy, TILE, TILE, 0, 0, 16, 16);
     if (shadeA) { ctx.fillStyle = `rgba(0,0,0,${shadeA})`; ctx.fillRect(0, 0, 16, 16); }
   };
   draw(b.faces[0], [1.25, -0.625, 1.25, 0.625, 4, 12], 0);

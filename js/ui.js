@@ -1,6 +1,7 @@
 import { B, BLOCKS, ITEMS, itemIcon, itemName, maxStack, CREATIVE_LIST } from './blocks.js';
 import { WORLD_TYPES } from './world.js';
 import { MAX_HP, MAX_AIR } from './player.js';
+import { sfx } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -81,6 +82,7 @@ export class UI {
       if (!el) return;
       e.preventDefault();
       this.game.audioInit();
+      if (el.tagName === 'BUTTON') sfx.click();
       this.act(el.dataset.act, el);
     });
     $$('.mode-toggle button').forEach((b) => b.addEventListener('click', () => {
@@ -326,6 +328,7 @@ export class UI {
       row('Mausempfindlichkeit', `<input type="range" id="setSens" min="1" max="20" value="${s.sens}">`, s.sens) +
       row('Sichtfeld (FOV)', `<input type="range" id="setFov" min="60" max="100" value="${s.fov}">`, s.fov) +
       row('Lautstärke', `<input type="range" id="setVol" min="0" max="100" value="${s.volume}">`, s.volume) +
+      row('Musik', `<input type="range" id="setMusic" min="0" max="100" value="${s.music}">`, s.music) +
       row('Schwierigkeit', `<select id="setDiff">${['leicht', 'normal', 'schwer'].map((d) => `<option ${d === s.difficulty ? 'selected' : ''}>${d}</option>`).join('')}</select>`) +
       row('Tageslänge', `<select id="setDay">${[[6, '6 Min.'], [10, '10 Min.'], [20, '20 Min.']].map(([v, t]) => `<option value="${v}" ${v === s.dayMinutes ? 'selected' : ''}>${t}</option>`).join('')}</select>`) +
       row('Einführung', `<button class="sbtn" id="setTut">↻ Einführung neu starten</button>`);
@@ -337,6 +340,7 @@ export class UI {
     bindRange('#setSens', 'sens');
     bindRange('#setFov', 'fov', () => g.applySettings());
     bindRange('#setVol', 'volume', () => g.applySettings());
+    bindRange('#setMusic', 'music', () => g.applySettings());
     $('#setDiff').addEventListener('change', (e) => { s.difficulty = e.target.value; g.saveProfile(); });
     $('#setDay').addEventListener('change', (e) => { s.dayMinutes = +e.target.value; g.saveProfile(); });
     $('#setTut').addEventListener('click', () => { g.tutorial.reset(); this.toast('Die Einführung startet beim nächsten Spielen neu.'); });
