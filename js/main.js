@@ -20,7 +20,6 @@ const store = {
 
 // iPad / Touch-Geräte: Pointer Lock geht dort nicht zuverlässig → Steuerung ohne Pointer Lock.
 // Erzwingen zum Testen: ?look=free (oder ?look=lock für das normale Verhalten).
-const LOOK_KEYS = { ArrowLeft: 'lookL', ArrowRight: 'lookR', ArrowUp: 'lookU', ArrowDown: 'lookD' };
 function detectFreeLook() {
   const q = new URLSearchParams(location.search).get('look');
   if (q === 'free') return true;
@@ -92,7 +91,8 @@ class Game {
     this.state = 'menu';
     this.world = null; this.worldType = null; this.mode = 'survival';
     this.time = 0.1; this.inv = []; this.sel = 0;
-    this.input = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, down: false, mouseL: false, lookL: false, lookR: false, lookU: false, lookD: false };
+    this.input = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, down: false, mouseL: false };
+    this.stick = { x: 0, y: 0 };
     this.freeLook = detectFreeLook();
     if (this.freeLook) document.body.classList.add('free-look');
     this.mine = { key: null, p: 0 }; this.clickFresh = false; this.actionCd = 0; this.shootCd = 0; this.swingT = 0;
@@ -446,7 +446,6 @@ class Game {
       }
       const k = keyMap[e.code];
       if (this.state === 'playing') {
-        if (this.freeLook && LOOK_KEYS[e.code]) { e.preventDefault(); this.input[LOOK_KEYS[e.code]] = true; return; }
         if (this.freeLook && e.code === 'Escape') { this.pause(); return; }
         if (this.freeLook && e.code === 'KeyQ' && !e.repeat) { this.input.mouseL = true; this.clickFresh = true; }
         if (this.freeLook && e.code === 'KeyR' && !e.repeat) this.use();
@@ -470,7 +469,6 @@ class Game {
       }
     });
     document.addEventListener('keyup', (e) => {
-      if (this.freeLook && LOOK_KEYS[e.code]) { this.input[LOOK_KEYS[e.code]] = false; return; }
       if (this.freeLook && e.code === 'KeyQ') this.input.mouseL = false;
       const k = keyMap[e.code];
       if (k) { this.input[k] = false; if (k === 'sprint') this.input.down = false; }
@@ -555,6 +553,7 @@ class Game {
       look(-e.deltaX * m, -e.deltaY * m, 0.0004);
     }, { passive: false });
     ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault()));
+    this.bindStick();
     // Hotbar antippen
     document.getElementById('hotbar').addEventListener('pointerdown', (e) => {
       if (!this.freeLook || this.state !== 'playing') return;
@@ -564,6 +563,65 @@ class Game {
       const i = [...el.parentNode.children].indexOf(el);
       if (i >= 0 && i < 9) this.select(i);
     });
+  }
+
+  // Bildschirm-Steuerknopf (nur ohne Pointer Lock): ziehen = umschauen, drücken = Angriff,
+  // gedrückt halten = abbauen. Daneben ein Knopf zum Setzen/Benutzen.
+  buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+  bindStick() {
+    const base = document.getElementById('stick'), knob = document.getElementById('stickKnob'), useBtn = document.getElementById('useBtn');
+    if (!base) return;
+    let st = null;
+    const R = () => base.clientWidth * 0.42;
+    const setKnob = (dx, dy) => { knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; };
+    const hold = () => { if (st && !st.moved) { st.holding = true; base.classList.add('pressed'); this.input.mouseL = true; this.clickFresh = true; this.buzz(15); } };
+    base.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      this.audioInit();
+      if (this.state !== 'playing' || st) return;
+      try { base.setPointerCapture(e.pointerId); } catch (err) {}
+      const r = base.getBoundingClientRect();
+      st = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, sx: e.clientX, sy: e.clientY, moved: false, holding: false };
+      st.timer = setTimeout(hold, 220);
+      base.classList.add('active');
+    });
+    base.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      if (!st.moved && Math.hypot(e.clientX - st.sx, e.clientY - st.sy) > 10) {
+        st.moved = true; clearTimeout(st.timer);
+        if (st.holding) { st.holding = false; this.input.mouseL = false; base.classList.remove('pressed'); }
+      }
+      if (!st.moved) return;
+      let dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+      const d = Math.hypot(dx, dy), r = R();
+      if (d > r) { dx *= r / d; dy *= r / d; }
+      setKnob(dx, dy);
+      this.stick.x = dx / r; this.stick.y = dy / r;
+    });
+    const end = (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      clearTimeout(st.timer);
+      const tap = !st.moved && !st.holding;
+      st = null;
+      this.stick.x = this.stick.y = 0; setKnob(0, 0);
+      base.classList.remove('active', 'pressed');
+      if (tap && this.state === 'playing') {
+        this.input.mouseL = true; this.clickFresh = true; this.buzz(12);
+        base.classList.add('pressed'); setTimeout(() => base.classList.remove('pressed'), 120);
+        setTimeout(() => { if (!st) this.input.mouseL = false; }, 90);
+      } else this.input.mouseL = false;
+    };
+    base.addEventListener('pointerup', end);
+    base.addEventListener('pointercancel', end);
+    base.addEventListener('contextmenu', (e) => e.preventDefault());
+    useBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      this.audioInit();
+      if (this.state !== 'playing') return;
+      this.use(); this.buzz(20);
+      useBtn.classList.add('pressed'); setTimeout(() => useBtn.classList.remove('pressed'), 140);
+    });
+    useBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   select(i) {
@@ -977,11 +1035,14 @@ class Game {
     }
     if (p.underwaterTime > 20) this.achieve('taucher');
     if (this.freeLook) {
-      const ls = 2.2 * dt * (this.settings.sens / 8);
-      if (this.input.lookL) p.yaw += ls;
-      if (this.input.lookR) p.yaw -= ls;
-      if (this.input.lookU) p.pitch = Math.min(1.55, p.pitch + ls * 0.7);
-      if (this.input.lookD) p.pitch = Math.max(-1.55, p.pitch - ls * 0.7);
+      // Bildschirm-Knopf: wie ein Controller-Stick, je weiter ausgelenkt, desto schneller drehen
+      const { x, y } = this.stick;
+      const m = Math.hypot(x, y);
+      if (m > 0.12) {
+        const k = ((m - 0.12) / 0.88) ** 1.6 / m * 3.2 * dt * (this.settings.sens / 8);
+        p.yaw -= x * k;
+        p.pitch = Math.max(-1.55, Math.min(1.55, p.pitch - y * k * 0.75));
+      }
     }
     this.tutorial.update(dt);
     this.actionCd -= dt; this.shootCd -= dt;
