@@ -18,6 +18,18 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 
+// iPad / Touch-Geräte: Pointer Lock geht dort nicht zuverlässig → Steuerung ohne Pointer Lock.
+// Erzwingen zum Testen: ?look=free (oder ?look=lock für das normale Verhalten).
+const LOOK_KEYS = { ArrowLeft: 'lookL', ArrowRight: 'lookR', ArrowUp: 'lookU', ArrowDown: 'lookD' };
+function detectFreeLook() {
+  const q = new URLSearchParams(location.search).get('look');
+  if (q === 'free') return true;
+  if (q === 'lock') return false;
+  const ua = navigator.userAgent || '';
+  const iOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  return iOS || coarse || !('requestPointerLock' in HTMLCanvasElement.prototype);
+}
 const DEFAULT_SETTINGS = { renderDist: 6, sens: 8, fov: 75, volume: 50, music: 40, difficulty: 'normal', dayMinutes: 10 };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerpC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -80,7 +92,9 @@ class Game {
     this.state = 'menu';
     this.world = null; this.worldType = null; this.mode = 'survival';
     this.time = 0.1; this.inv = []; this.sel = 0;
-    this.input = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, down: false, mouseL: false };
+    this.input = { forward: false, back: false, left: false, right: false, jump: false, sprint: false, down: false, mouseL: false, lookL: false, lookR: false, lookU: false, lookD: false };
+    this.freeLook = detectFreeLook();
+    if (this.freeLook) document.body.classList.add('free-look');
     this.mine = { key: null, p: 0 }; this.clickFresh = false; this.actionCd = 0; this.shootCd = 0; this.swingT = 0;
     this.fires = []; this.saveT = 0; this.lastSpace = 0; this.wasNight = false; this.nightFlag = false; this.flashT = 0;
     this.collected = new Set();
@@ -367,6 +381,8 @@ class Game {
     this.ui.setHint(s === 'playing' && !this.locked);
   }
   lockPointer() {
+    // iPad/Touch: kein Pointer Lock – Umschauen per Ziehen/Wischen, Spiel gilt sofort als „aktiv“
+    if (this.freeLook) { this.locked = true; this.ui.setHint(false); return; }
     try {
       const r = this.canvas.requestPointerLock();
       if (r && r.catch) r.catch(() => {});
@@ -376,6 +392,7 @@ class Game {
     if (this.state !== 'playing') return;
     this.setState('paused');
     this.input.mouseL = false;
+    if (this.freeLook) this.locked = false;
     this.ui.show('pause', null);
     this.saveAll();
   }
@@ -429,6 +446,10 @@ class Game {
       }
       const k = keyMap[e.code];
       if (this.state === 'playing') {
+        if (this.freeLook && LOOK_KEYS[e.code]) { e.preventDefault(); this.input[LOOK_KEYS[e.code]] = true; return; }
+        if (this.freeLook && e.code === 'Escape') { this.pause(); return; }
+        if (this.freeLook && e.code === 'KeyQ' && !e.repeat) { this.input.mouseL = true; this.clickFresh = true; }
+        if (this.freeLook && e.code === 'KeyR' && !e.repeat) this.use();
         if (k) { this.input[k] = true; if (k === 'sprint') this.input.down = true; }
         if (e.code === 'Space') {
           e.preventDefault();
@@ -449,29 +470,100 @@ class Game {
       }
     });
     document.addEventListener('keyup', (e) => {
+      if (this.freeLook && LOOK_KEYS[e.code]) { this.input[LOOK_KEYS[e.code]] = false; return; }
+      if (this.freeLook && e.code === 'KeyQ') this.input.mouseL = false;
       const k = keyMap[e.code];
       if (k) { this.input[k] = false; if (k === 'sprint') this.input.down = false; }
     });
     window.addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; });
+    this.bindFreeLook();
     this.canvas.addEventListener('mousedown', (e) => {
+      if (this.freeLook) return;
       this.audioInit();
       if (this.state !== 'playing') return;
       if (!this.locked) { this.lockPointer(); return; }
       if (e.button === 0) { this.input.mouseL = true; this.clickFresh = true; }
       if (e.button === 2) this.use();
     });
-    document.addEventListener('mouseup', (e) => { if (e.button === 0) this.input.mouseL = false; });
+    document.addEventListener('mouseup', (e) => { if (!this.freeLook && e.button === 0) this.input.mouseL = false; });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => {
-      if (!this.locked || this.state !== 'playing') return;
+      if (this.freeLook || !this.locked || this.state !== 'playing') return;
       const s = this.settings.sens * 0.00022;
       this.player.yaw -= e.movementX * s;
       this.player.pitch = Math.max(-1.55, Math.min(1.55, this.player.pitch - e.movementY * s));
     });
     document.addEventListener('wheel', (e) => {
-      if (this.state !== 'playing') return;
+      if (this.freeLook || this.state !== 'playing') return;
       this.select((this.sel + (e.deltaY > 0 ? 1 : 8)) % 9);
     }, { passive: true });
+  }
+
+  // ---------- iPad / Trackpad / Touch (ohne Pointer Lock) ----------
+  // Ziehen = umschauen, kurz tippen/klicken = Angriff, gedrückt halten = abbauen,
+  // Zwei-Finger-Klick (Rechtsklick) = Block setzen / benutzen, Zwei-Finger-Wischen = umschauen.
+  bindFreeLook() {
+    const c = this.canvas;
+    const look = (dx, dy, k) => {
+      const s = this.settings.sens * k;
+      this.player.yaw -= dx * s;
+      this.player.pitch = Math.max(-1.55, Math.min(1.55, this.player.pitch - dy * s));
+    };
+    let drag = null, lastUse = 0;
+    const useNow = () => { const t = performance.now(); if (t - lastUse < 350) return; lastUse = t; this.use(); };
+    const startHold = () => { if (drag && !drag.moved) { drag.holding = true; this.input.mouseL = true; this.clickFresh = true; } };
+    c.addEventListener('pointerdown', (e) => {
+      if (!this.freeLook) return;
+      this.audioInit();
+      if (this.state !== 'playing') return;
+      e.preventDefault();
+      if (!this.locked) this.lockPointer();
+      if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { useNow(); return; }
+      if (drag) {
+        // zweiter Finger auf dem Bildschirm = benutzen / Block setzen
+        if (e.pointerType === 'touch' && !drag.moved) { clearTimeout(drag.timer); this.input.mouseL = false; drag.moved = true; useNow(); }
+        return;
+      }
+      try { c.setPointerCapture(e.pointerId); } catch (err) {}
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, holding: false };
+      drag.timer = setTimeout(startHold, 180);
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!this.freeLook || !drag || e.pointerId !== drag.id || this.state !== 'playing') return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX; drag.y = e.clientY;
+      if (!drag.moved && !drag.holding && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) { drag.moved = true; clearTimeout(drag.timer); }
+      if (drag.moved) look(dx, dy, 0.00055);
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      clearTimeout(drag.timer);
+      const tap = !drag.moved && !drag.holding;
+      drag = null;
+      if (!this.freeLook || this.state !== 'playing') { this.input.mouseL = false; return; }
+      if (tap) { this.input.mouseL = true; this.clickFresh = true; setTimeout(() => { if (!drag) this.input.mouseL = false; }, 90); }
+      else this.input.mouseL = false;
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
+    c.addEventListener('contextmenu', (e) => { if (this.freeLook && this.state === 'playing') useNow(); });
+    c.addEventListener('wheel', (e) => {
+      if (!this.freeLook || this.state !== 'playing') return;
+      e.preventDefault();
+      if (e.ctrlKey) return; // Pinch-Zoom ignorieren
+      const m = e.deltaMode === 1 ? 16 : 1;
+      look(-e.deltaX * m, -e.deltaY * m, 0.0004);
+    }, { passive: false });
+    ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault()));
+    // Hotbar antippen
+    document.getElementById('hotbar').addEventListener('pointerdown', (e) => {
+      if (!this.freeLook || this.state !== 'playing') return;
+      const el = e.target.closest('.slot');
+      if (!el) return;
+      e.preventDefault();
+      const i = [...el.parentNode.children].indexOf(el);
+      if (i >= 0 && i < 9) this.select(i);
+    });
   }
 
   select(i) {
@@ -884,6 +976,13 @@ class Game {
       } else this.stepDist = 1.2;
     }
     if (p.underwaterTime > 20) this.achieve('taucher');
+    if (this.freeLook) {
+      const ls = 2.2 * dt * (this.settings.sens / 8);
+      if (this.input.lookL) p.yaw += ls;
+      if (this.input.lookR) p.yaw -= ls;
+      if (this.input.lookU) p.pitch = Math.min(1.55, p.pitch + ls * 0.7);
+      if (this.input.lookD) p.pitch = Math.max(-1.55, p.pitch - ls * 0.7);
+    }
     this.tutorial.update(dt);
     this.actionCd -= dt; this.shootCd -= dt;
 

@@ -191,3 +191,9 @@ kbd { display: inline-block; background: #eee; color: #222; border-radius: 5px; 
 .gbar { height: 5px; background: rgba(255,255,255,0.18); border-radius: 3px; margin: 3px 0 1px; overflow: hidden; }
 .gbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffcf3a, #ff9f1a); }
 @media (max-width: 900px) { #goals { display: none; } }
+
+/* iPad / Touch / Trackpad ohne Pointer Lock */
+canvas#game { touch-action: none; -webkit-touch-callout: none; }
+.free-look #hotbar .slot { pointer-events: auto; cursor: pointer; }
+.free-only { display: none; }
+.free-look .free-only { display: block; }
