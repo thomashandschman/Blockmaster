@@ -199,9 +199,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 .free-look .free-only { display: block; }
 
 /* Bildschirm-Steuerknopf (iPad) */
-#touchCtl { position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); width: 220px; height: 190px; pointer-events: none; }
+#touchCtl { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); width: 220px; height: 190px; pointer-events: none; }
 .free-look #touchCtl { display: block; }
-#stick { position: absolute; right: 0; bottom: 0; width: 150px; height: 150px; border-radius: 50%; pointer-events: auto; touch-action: none;
+#stick { position: absolute; left: 0; bottom: 0; width: 150px; height: 150px; border-radius: 50%; pointer-events: auto; touch-action: none;
   background: radial-gradient(circle, rgba(255,255,255,0.10) 0 55%, rgba(255,255,255,0.18) 56% 60%, rgba(0,0,0,0.30) 61%);
   border: 2px solid rgba(255,255,255,0.35); box-shadow: 0 4px 18px rgba(0,0,0,0.35); }
 #stickKnob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; border-radius: 50%; transform: translate(-50%, -50%);
@@ -210,8 +210,10 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   font-size: 26px; color: #334; transition: box-shadow 0.08s, background 0.08s; }
 #stick.active { border-color: #7fe0ff; }
 #stick.pressed #stickKnob { background: radial-gradient(circle at 35% 30%, #fff6c0, #ffcf4a 60%, #e09a1a); box-shadow: 0 2px 5px rgba(0,0,0,0.45), 0 0 18px rgba(255,210,80,0.8); }
-#useBtn { position: absolute; left: 0; top: 0; width: 72px; height: 72px; border-radius: 50%; pointer-events: auto; touch-action: none;
+#useBtn { position: absolute; right: 0; top: 0; width: 72px; height: 72px; border-radius: 50%; pointer-events: auto; touch-action: none;
   border: 2px solid rgba(255,255,255,0.45); background: rgba(0,0,0,0.40); color: #fff; font-size: 26px; line-height: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font); box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
 #useBtn span { font-size: 11px; font-weight: 800; margin-top: 3px; }
 #useBtn.pressed { background: rgba(127,224,255,0.55); transform: scale(0.94); }
+.free-look #chatLog { bottom: 240px; }
+.free-look #chatInput { bottom: 225px; }
