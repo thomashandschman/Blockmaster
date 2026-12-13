@@ -1,0 +1,17 @@
+{
+  "name": "BLOCKMASTER",
+  "short_name": "Blockmaster",
+  "description": "Vier Welten. Unzählige Abenteuer. 30 Leben.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#7fc3e6",
+  "theme_color": "#2a4a6e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
